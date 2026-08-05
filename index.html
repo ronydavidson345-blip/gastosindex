@@ -9,8 +9,8 @@
   *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
   body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#0f0f0f;color:#fff;padding:16px;line-height:1.5;-webkit-font-smoothing:antialiased}
   .wrap{max-width:720px;margin:0 auto}
-  .topbar{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:20px}
-  .topbar h1{font-size:26px;font-weight:800;letter-spacing:-0.5px}
+  .topbar{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:16px}
+  .topbar h1{font-size:24px;font-weight:800;letter-spacing:-0.5px}
   .topbar p{font-size:13px;color:#888;margin-top:2px}
   .btns{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
   .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:10px 16px;border-radius:10px;border:none;background:#2c2c2e;color:#fff;font-size:14px;font-weight:600;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}
@@ -19,6 +19,10 @@
   .btn.danger{background:#ff453a;color:#fff}
   .btn.icon{width:40px;height:40px;padding:0;font-size:18px}
   .btn.small{padding:6px 12px;font-size:12px}
+  .tabs{display:flex;gap:4px;margin-bottom:16px;background:#1c1c1e;border-radius:12px;padding:4px;border:1px solid #2c2c2e}
+  .tab{flex:1;padding:10px 8px;border-radius:10px;border:none;background:transparent;color:#8e8e93;font-size:14px;font-weight:600;cursor:pointer;text-align:center;transition:all .2s ease}
+  .tab.on{background:#30d158;color:#000}
+  .tab:active{transform:scale(0.97)}
   .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px}
   .box{background:#1c1c1e;border-radius:14px;padding:14px 10px;text-align:center;border:1px solid #2c2c2e}
   .box-label{font-size:11px;color:#8e8e93;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:6px}
@@ -73,6 +77,7 @@
   .backup-bar{background:#1c1c1e;border-radius:12px;padding:14px 16px;border:1px solid #2c2c2e;margin-bottom:16px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
   .backup-bar span{font-size:13px;color:#8e8e93;flex:1;min-width:120px}
   .hidden-file{position:absolute;opacity:0;width:0;height:0}
+  .section-label{font-size:13px;color:#8e8e93;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px;margin-left:4px}
   @media(min-width:640px){.overlay{align-items:center;padding:16px}.sheet{border-radius:16px;padding:24px}}
 </style>
 <base target="_blank">
@@ -80,14 +85,19 @@
 <body>
 <div class="wrap">
   <div class="topbar">
-    <div><h1>Minhas Finan&ccedil;as</h1><p>Controle seus gastos por categoria</p></div>
+    <div><h1>Minhas Finan&ccedil;as</h1><p>Controle seus gastos</p></div>
     <div class="btns">
       <button class="btn icon accent" id="btnAdd">+</button>
     </div>
   </div>
 
+  <div class="tabs">
+    <button class="tab on" id="tabPessoal">Pessoal</button>
+    <button class="tab" id="tabMoto">Moto</button>
+  </div>
+
   <div class="backup-bar">
-    <span>&#128190; Backup dos dados</span>
+    <span>&#128190; Backup</span>
     <button class="btn small" id="btnExport">&darr; Exportar</button>
     <button class="btn small" id="btnImport">&uarr; Importar</button>
     <button class="btn small accent" id="btnSave">Salvar</button>
@@ -108,10 +118,10 @@
     </div>
   </div>
 
-  <div class="panel-head" style="margin-bottom:10px;font-size:13px;color:#8e8e93;text-transform:uppercase;letter-spacing:0.5px;">Filtrar por m&ecirc;s</div>
+  <div class="section-label">Filtrar por m&ecirc;s</div>
   <div class="month-bar" id="monthBar"></div>
 
-  <div class="panel-head" style="margin-bottom:10px;font-size:13px;color:#8e8e93;text-transform:uppercase;letter-spacing:0.5px;">Filtrar por categoria</div>
+  <div class="section-label">Filtrar por categoria</div>
   <div class="pills" id="filterChips"></div>
 
   <div class="panel">
@@ -136,33 +146,75 @@
 <div class="snack" id="snack"></div>
 
 <script>
-// ===== CONFIG =====
-var CATS = [
-  {id:'alimentacao', name:'Alimenta\u00e7\u00e3o', color:'#0a84ff'},
-  {id:'transporte', name:'Transporte', color:'#ff453a'},
-  {id:'moradia', name:'Moradia', color:'#30d158'},
-  {id:'lazer', name:'Lazer', color:'#bf5af2'},
-  {id:'saude', name:'Sa\u00fade', color:'#8e8e93'},
-  {id:'educacao', name:'Educa\u00e7\u00e3o', color:'#5ac8fa'},
-  {id:'vestuario', name:'Vestu\u00e1rio', color:'#ff9f0a'},
-  {id:'investimentos', name:'Investimentos', color:'#64d2ff'},
-  {id:'pets', name:'Pets', color:'#ff375f'},
-  {id:'online', name:'Compras Online', color:'#ffd60a'},
-  {id:'outros', name:'Outros', color:'#636366'}
-];
+// ===== CONFIGURAÇÃO DAS ABAS =====
+var TABS = {
+  pessoal: {
+    name: 'Pessoal',
+    storageKey: 'financas_pessoais_v1',
+    categories: [
+      {id:'alimentacao', name:'Alimenta\u00e7\u00e3o', color:'#0a84ff'},
+      {id:'transporte', name:'Transporte', color:'#ff453a'},
+      {id:'moradia', name:'Moradia', color:'#30d158'},
+      {id:'lazer', name:'Lazer', color:'#bf5af2'},
+      {id:'saude', name:'Sa\u00fade', color:'#8e8e93'},
+      {id:'educacao', name:'Educa\u00e7\u00e3o', color:'#5ac8fa'},
+      {id:'vestuario', name:'Vestu\u00e1rio', color:'#ff9f0a'},
+      {id:'investimentos', name:'Investimentos', color:'#64d2ff'},
+      {id:'pets', name:'Pets', color:'#ff375f'},
+      {id:'online', name:'Compras Online', color:'#ffd60a'},
+      {id:'outros', name:'Outros', color:'#636366'}
+    ],
+    demoData: function(y, m) {
+      return [
+        {id:'1', desc:'Mercado Extra', value:245.80, category:'alimentacao', date:y+'-'+m+'-02'},
+        {id:'2', desc:'Uber trabalho', value:32.50, category:'transporte', date:y+'-'+m+'-03'},
+        {id:'3', desc:'Netflix', value:39.90, category:'lazer', date:y+'-'+m+'-05'},
+        {id:'4', desc:'Farm\u00e1cia', value:78.40, category:'saude', date:y+'-'+m+'-08'},
+        {id:'5', desc:'Aluguel', value:1200.00, category:'moradia', date:y+'-'+m+'-01'},
+        {id:'6', desc:'Curso Ingl\u00eas', value:199.00, category:'educacao', date:y+'-'+m+'-10'},
+        {id:'7', desc:'Gasolina', value:180.00, category:'transporte', date:y+'-'+m+'-12'},
+        {id:'8', desc:'Ra\u00e7\u00e3o gato', value:89.90, category:'pets', date:y+'-'+m+'-14'},
+        {id:'9', desc:'Shopee', value:56.90, category:'online', date:y+'-'+m+'-15'}
+      ];
+    }
+  },
+  moto: {
+    name: 'Moto',
+    storageKey: 'financas_moto_v1',
+    categories: [
+      {id:'combustivel', name:'Combust\u00edvel', color:'#ff453a'},
+      {id:'oleo', name:'\u00d3leo', color:'#5ac8fa'},
+      {id:'manutencao', name:'Manuten\u00e7\u00e3o', color:'#ff9f0a'},
+      {id:'pneu', name:'Pneu', color:'#bf5af2'},
+      {id:'acessorio', name:'Acess\u00f3rio', color:'#30d158'},
+      {id:'seguro', name:'Seguro', color:'#0a84ff'},
+      {id:'outros', name:'Outros', color:'#636366'}
+    ],
+    demoData: function(y, m) {
+      return [
+        {id:'m1', desc:'Posto Shell', value:45.00, category:'combustivel', date:y+'-'+m+'-03'},
+        {id:'m2', desc:'\u00d3leo Motul', value:89.90, category:'oleo', date:y+'-'+m+'-05'},
+        {id:'m3', desc:'Posto Ipiranga', value:52.00, category:'combustivel', date:y+'-'+m+'-10'},
+        {id:'m4', desc:'Revis\u00e3o 5000km', value:120.00, category:'manutencao', date:y+'-'+m+'-12'}
+      ];
+    }
+  }
+};
 
 var MONTH_NAMES = ['Janeiro','Fevereiro','Mar\u00e7o','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
-var STORAGE_KEY = 'financas_v3_final';
 
 // ===== STATE =====
+var currentTab = 'pessoal';
 var expenses = [];
-var currentMonth = ''; // '' = todos, '2026-08' = agosto
-var currentCat = 'todos'; // 'todos' = todas
-var sortBy = 'date'; // 'date' ou 'value'
+var currentMonth = '';
+var currentCat = 'todos';
+var sortBy = 'date';
 var sortDesc = true;
 var editingId = null;
 
 // ===== HELPERS =====
+function getTabConfig() { return TABS[currentTab]; }
+
 function fmtMoney(v) {
   return 'R$ ' + v.toLocaleString('pt-BR', {minimumFractionDigits:2, maximumFractionDigits:2});
 }
@@ -173,10 +225,11 @@ function fmtDateBR(d) {
 }
 
 function getCat(id) {
-  for (var i = 0; i < CATS.length; i++) {
-    if (CATS[i].id === id) return CATS[i];
+  var cats = getTabConfig().categories;
+  for (var i = 0; i < cats.length; i++) {
+    if (cats[i].id === id) return cats[i];
   }
-  return CATS[CATS.length - 1];
+  return cats[cats.length - 1];
 }
 
 function esc(text) {
@@ -193,9 +246,10 @@ function snack(msg, isError) {
   setTimeout(function() { s.classList.remove('show'); }, 2500);
 }
 
+// ===== STORAGE =====
 function saveStorage() {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(expenses));
+    localStorage.setItem(getTabConfig().storageKey, JSON.stringify(expenses));
     return true;
   } catch(e) {
     return false;
@@ -204,7 +258,7 @@ function saveStorage() {
 
 function loadStorage() {
   try {
-    var raw = localStorage.getItem(STORAGE_KEY);
+    var raw = localStorage.getItem(getTabConfig().storageKey);
     if (raw) {
       expenses = JSON.parse(raw);
       return true;
@@ -216,22 +270,12 @@ function loadStorage() {
 // ===== FILTERS =====
 function getFilteredExpenses() {
   var result = expenses.slice();
-
-  // Filtrar por mes
   if (currentMonth) {
-    result = result.filter(function(e) {
-      return e.date.indexOf(currentMonth) === 0;
-    });
+    result = result.filter(function(e) { return e.date.indexOf(currentMonth) === 0; });
   }
-
-  // Filtrar por categoria
   if (currentCat !== 'todos') {
-    result = result.filter(function(e) {
-      return e.category === currentCat;
-    });
+    result = result.filter(function(e) { return e.category === currentCat; });
   }
-
-  // Ordenar
   result.sort(function(a, b) {
     if (sortBy === 'date') {
       return sortDesc ? b.date.localeCompare(a.date) : a.date.localeCompare(b.date);
@@ -239,15 +283,12 @@ function getFilteredExpenses() {
       return sortDesc ? b.value - a.value : a.value - b.value;
     }
   });
-
   return result;
 }
 
 function getMonthExpenses() {
   if (!currentMonth) return expenses.slice();
-  return expenses.filter(function(e) {
-    return e.date.indexOf(currentMonth) === 0;
-  });
+  return expenses.filter(function(e) { return e.date.indexOf(currentMonth) === 0; });
 }
 
 function getAvailableMonths() {
@@ -256,8 +297,7 @@ function getAvailableMonths() {
     var ym = expenses[i].date.substring(0, 7);
     months[ym] = true;
   }
-  var list = Object.keys(months).sort().reverse();
-  return list;
+  return Object.keys(months).sort().reverse();
 }
 
 // ===== RENDER =====
@@ -283,10 +323,7 @@ function renderSummary() {
 
   var topCat = null, topVal = 0;
   for (var key in catTotals) {
-    if (catTotals[key] > topVal) {
-      topVal = catTotals[key];
-      topCat = key;
-    }
+    if (catTotals[key] > topVal) { topVal = catTotals[key]; topCat = key; }
   }
 
   document.getElementById('topCategory').textContent = topCat ? getCat(topCat).name : '\u2014';
@@ -328,11 +365,8 @@ function renderChart() {
     var pct = val / total, dash = pct * circ, rot = (acc * 360) - 90;
 
     var circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-    circle.setAttribute('cx', cx);
-    circle.setAttribute('cy', cy);
-    circle.setAttribute('r', r);
-    circle.setAttribute('fill', 'none');
-    circle.setAttribute('stroke', cat.color);
+    circle.setAttribute('cx', cx); circle.setAttribute('cy', cy); circle.setAttribute('r', r);
+    circle.setAttribute('fill', 'none'); circle.setAttribute('stroke', cat.color);
     circle.setAttribute('stroke-width', '14');
     circle.setAttribute('stroke-dasharray', dash + ' ' + (circ - dash));
     circle.setAttribute('stroke-dashoffset', circ / 4);
@@ -372,7 +406,6 @@ function renderList() {
     list.appendChild(div);
   }
 
-  // Bind edit/delete
   var edits = list.querySelectorAll('.edit');
   for (var i = 0; i < edits.length; i++) {
     edits[i].onclick = function() { editExpense(this.getAttribute('data-id')); };
@@ -392,14 +425,12 @@ function renderMonthButtons() {
   var currentYM = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
   if (months.indexOf(currentYM) === -1) months.unshift(currentYM);
 
-  // Botao "Todos"
   var allBtn = document.createElement('button');
   allBtn.className = 'month-btn' + (currentMonth === '' ? ' on' : '');
   allBtn.textContent = 'Todos';
   allBtn.onclick = function() { setMonth(''); };
   bar.appendChild(allBtn);
 
-  // Botoes de mes
   for (var i = 0; i < months.length; i++) {
     var p = months[i].split('-');
     var btn = document.createElement('button');
@@ -413,6 +444,7 @@ function renderMonthButtons() {
 function renderCatButtons() {
   var box = document.getElementById('filterChips');
   box.innerHTML = '';
+  var cats = getTabConfig().categories;
 
   var allBtn = document.createElement('button');
   allBtn.className = 'pill-btn' + (currentCat === 'todos' ? ' on' : '');
@@ -420,11 +452,11 @@ function renderCatButtons() {
   allBtn.onclick = function() { setCat('todos'); };
   box.appendChild(allBtn);
 
-  for (var i = 0; i < CATS.length; i++) {
+  for (var i = 0; i < cats.length; i++) {
     var btn = document.createElement('button');
-    btn.className = 'pill-btn' + (currentCat === CATS[i].id ? ' on' : '');
-    btn.textContent = CATS[i].name;
-    btn.onclick = (function(cid) { return function() { setCat(cid); }; })(CATS[i].id);
+    btn.className = 'pill-btn' + (currentCat === cats[i].id ? ' on' : '');
+    btn.textContent = cats[i].name;
+    btn.onclick = (function(cid) { return function() { setCat(cid); }; })(cats[i].id);
     box.appendChild(btn);
   }
 }
@@ -432,12 +464,39 @@ function renderCatButtons() {
 function populateSelect() {
   var sel = document.getElementById('categoryInput');
   sel.innerHTML = '<option value="">Selecione...</option>';
-  for (var i = 0; i < CATS.length; i++) {
+  var cats = getTabConfig().categories;
+  for (var i = 0; i < cats.length; i++) {
     var opt = document.createElement('option');
-    opt.value = CATS[i].id;
-    opt.textContent = CATS[i].name;
+    opt.value = cats[i].id;
+    opt.textContent = cats[i].name;
     sel.appendChild(opt);
   }
+}
+
+// ===== TAB SWITCHING =====
+function switchTab(tab) {
+  currentTab = tab;
+  currentMonth = '';
+  currentCat = 'todos';
+  sortBy = 'date';
+  sortDesc = true;
+  editingId = null;
+
+  document.getElementById('tabPessoal').className = 'tab' + (tab === 'pessoal' ? ' on' : '');
+  document.getElementById('tabMoto').className = 'tab' + (tab === 'moto' ? ' on' : '');
+
+  if (!loadStorage()) {
+    var hoje = new Date();
+    var m = String(hoje.getMonth() + 1).padStart(2, '0');
+    var y = hoje.getFullYear();
+    expenses = getTabConfig().demoData(y, m);
+    saveStorage();
+  }
+
+  populateSelect();
+  renderMonthButtons();
+  renderCatButtons();
+  renderAll();
 }
 
 // ===== ACTIONS =====
@@ -539,7 +598,8 @@ function doExport() {
   var data = {
     exportado_em: new Date().toISOString(),
     app: 'Minhas Financas',
-    versao: '3.0',
+    versao: '4.0',
+    aba: currentTab,
     total: expenses.length,
     gastos: []
   };
@@ -559,7 +619,7 @@ function doExport() {
   var a = document.createElement('a');
   a.href = url;
   var d = new Date();
-  a.download = 'financas_backup_' + d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + '.json';
+  a.download = 'financas_' + currentTab + '_' + d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + '.json';
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
@@ -578,7 +638,7 @@ function doImport(e) {
         snack('Arquivo inv\u00e1lido', true);
         return;
       }
-      if (!confirm('Importar ' + data.gastos.length + ' gastos? Isso substituir\u00e1 os dados atuais.')) return;
+      if (!confirm('Importar ' + data.gastos.length + ' gastos? Isso substituir\u00e1 os dados atuais da aba ' + getTabConfig().name + '.')) return;
       expenses = [];
       for (var i = 0; i < data.gastos.length; i++) {
         var g = data.gastos[i];
@@ -612,30 +672,11 @@ function doSave() {
 
 // ===== INIT =====
 function init() {
-  if (!loadStorage()) {
-    var hoje = new Date();
-    var m = String(hoje.getMonth() + 1).padStart(2, '0');
-    var y = hoje.getFullYear();
-    expenses = [
-      {id: '1', desc: 'Mercado Extra', value: 245.80, category: 'alimentacao', date: y + '-' + m + '-02'},
-      {id: '2', desc: 'Uber trabalho', value: 32.50, category: 'transporte', date: y + '-' + m + '-03'},
-      {id: '3', desc: 'Netflix', value: 39.90, category: 'lazer', date: y + '-' + m + '-05'},
-      {id: '4', desc: 'Farm\u00e1cia', value: 78.40, category: 'saude', date: y + '-' + m + '-08'},
-      {id: '5', desc: 'Aluguel', value: 1200.00, category: 'moradia', date: y + '-' + m + '-01'},
-      {id: '6', desc: 'Curso Ingl\u00eas', value: 199.00, category: 'educacao', date: y + '-' + m + '-10'},
-      {id: '7', desc: 'Gasolina', value: 180.00, category: 'transporte', date: y + '-' + m + '-12'},
-      {id: '8', desc: 'Ra\u00e7\u00e3o gato', value: 89.90, category: 'pets', date: y + '-' + m + '-14'},
-      {id: '9', desc: 'Shopee', value: 56.90, category: 'online', date: y + '-' + m + '-15'}
-    ];
-    saveStorage();
-  }
+  // Bind tab buttons
+  document.getElementById('tabPessoal').onclick = function() { switchTab('pessoal'); };
+  document.getElementById('tabMoto').onclick = function() { switchTab('moto'); };
 
-  populateSelect();
-  renderMonthButtons();
-  renderCatButtons();
-  renderAll();
-
-  // Bind events
+  // Bind other buttons
   document.getElementById('btnAdd').onclick = function() { openModal(); };
   document.getElementById('btnExport').onclick = function() { doExport(); };
   document.getElementById('btnImport').onclick = function() { document.getElementById('fileInput').click(); };
@@ -647,6 +688,9 @@ function init() {
   document.getElementById('btnSortValue').onclick = function() { sortExpenses('value'); };
   document.getElementById('expenseForm').onsubmit = function(e) { saveExpense(e); };
   document.getElementById('modal').onclick = function(e) { if (e.target === this) closeModal(); };
+
+  // Load initial tab
+  switchTab('pessoal');
 }
 
 init();
